@@ -172,6 +172,50 @@ test('GroupId is optional and blank values select new-platform mode', async (t) 
   }
 });
 
+test('player color is normalized and rejects values that could escape the widget attribute', () => {
+  assert.equal(loadConfig({ ...VALID_ENV }).playerColor, '#D8CEF2');
+  assert.equal(loadConfig({ ...VALID_ENV, AURALIS_PLAYER_COLOR: '#a1b2c3' }).playerColor, '#A1B2C3');
+  for (const value of ['lavender', '#fff', '#123456\" onload=\"alert(1)', '']) {
+    if (value === '') continue;
+    assert.throws(
+      () => loadConfig({ ...VALID_ENV, AURALIS_PLAYER_COLOR: value }),
+      (error) => error.code === 'CONFIG_INVALID' && /AURALIS_PLAYER_COLOR/.test(error.message)
+    );
+  }
+});
+
+test('custom provider loads from an explicit absolute module without MiniMax configuration', async () => {
+  const adapterPath = path.join(__dirname, '..', 'test-support', 'custom-adapter.cjs');
+  const env = {
+    AURALIS_PROVIDER: 'custom',
+    AURALIS_CUSTOM_ADAPTER_PATH: adapterPath
+  };
+  const { server, baseUrl } = await startServer(async () => {
+    throw new Error('MiniMax must not be called for a custom provider.');
+  }, env);
+
+  try {
+    const health = await fetch(`${baseUrl}/health`);
+    assert.deepEqual(await health.json(), { status: 'ok', provider: 'test-local' });
+    const response = await postTts(baseUrl, { text: '本地测试' });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('content-type'), 'audio/wav');
+  } finally {
+    await stopServer(server);
+  }
+});
+
+test('custom provider selection fails closed without an absolute adapter path', () => {
+  assert.throws(
+    () => loadConfig({ AURALIS_PROVIDER: 'custom' }),
+    (error) => error.code === 'CONFIG_INVALID' && /AURALIS_CUSTOM_ADAPTER_PATH/.test(error.message)
+  );
+  assert.throws(
+    () => loadConfig({ AURALIS_PROVIDER: 'custom', AURALIS_CUSTOM_ADAPTER_PATH: './adapter.cjs' }),
+    (error) => error.code === 'CONFIG_INVALID' && /absolute/.test(error.message)
+  );
+});
+
 test('startup fails when any one of the three required configurations is missing', () => {
   const secrets = ['test-api-key', 'test-group-id', 'test-voice-id', 'test-model'];
   const fetchImpl = async () => successResponse();

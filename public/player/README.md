@@ -17,6 +17,12 @@
 ```
 
 运行时颜色以 `color` 属性为准。根目录的 `player.config.json` 只是颜色示例，不会被组件自动读取。
+ChatGPT MCP 气泡还可以通过服务端环境变量 `AURALIS_PLAYER_COLOR` 设置主色。
+
+要把猫耳改成小狗、小狐狸或其他造型，请使用
+[`custom-player-template.js`](custom-player-template.js) 并阅读
+[`docs/CUSTOM-PLAYER.md`](../../docs/CUSTOM-PLAYER.md)。模板保留五态、播放方法和错误事件，
+视觉层可以单独重画，不需要修改 OAuth、TTS 或 WAV 校验。
 
 仅在 loopback 且服务端未启用访问令牌时，可以直接请求：
 

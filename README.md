@@ -11,14 +11,15 @@ Auralis Voice 是一套可自行部署的轻量语音系统。它把 MiniMax 中
 
 ## 特性
 
-- 固定调用 MiniMax 中国区 `t2a_v2`，输出并严格校验 16 kHz 单声道 PCM WAV。
+- 默认调用 MiniMax 中国区 `t2a_v2`；所有 provider 输出都严格校验为 16 kHz 单声道 PCM WAV。
 - 提供两条接入线路：Bearer 保护的 REST API，以及 OAuth 保护的 ChatGPT MCP。
 - 在鉴权、限流或并发门禁失败时，不调用上游 provider。
 - 猫耳播放器包含 `idle`、`loading`、`playing`、`paused`、`ended` 五态。
 - MCP 气泡只有在 WAV 结构和时长通过校验后才允许播放；失败不会伪装成可播放。
 - 单实例默认限制为 6 次/60 秒、同时最多 1 项真实合成。
 - 默认只监听 `127.0.0.1`；非 loopback 启动时强制要求访问令牌。
-- 保留本地 TTS provider 的 adapter 扩展位；V1 已实现的生成引擎仍只有 MiniMax。
+- 提供显式自定义 provider 模块入口；默认真实生成引擎仍是 MiniMax。
+- 猫耳气泡主色可由环境变量配置，并附带不改音频链路的换皮模板。
 
 ## 系统线路
 
@@ -43,8 +44,8 @@ flowchart LR
 | --- | --- | --- |
 | 本地应用接口 | 已实现 | 桌面应用或自建前端通过 `POST /api/tts` 调用 Auralis |
 | ChatGPT 接口 | 已实现 | ChatGPT 通过 OAuth MCP 调用同一套服务端门禁 |
-| MiniMax 生成引擎 | 已实现 | V1 默认且唯一启用的真实 TTS provider |
-| 本地 TTS 引擎 | 仅保留扩展位 | 可按 adapter 契约接入；Breeze 占位当前明确返回 `501` |
+| MiniMax 生成引擎 | 已实现 | V1 默认内置的真实 TTS provider |
+| 本地 TTS 引擎 | 通用接入已实现 | 可按 adapter 契约加载部署者模块；仓库未附可直接运行的 Breeze 成品 |
 
 因此，通用版不会删除本地扩展能力，也不会把尚未实现的本地 TTS 宣传成可用功能。
 新增 provider 时必须继续经过同一套 WAV 校验、安全门禁和错误脱敏，不得绕过现有契约。
@@ -68,8 +69,8 @@ flowchart LR
 
 ## 当前状态
 
-- 公开基线：`0.1.0`
-- 离线测试：`77/77` 通过
+- 公开基线：`0.1.1`
+- 离线测试：`81/81` 通过
 - JavaScript 语法检查与视觉哈希锁：通过
 - REST、OAuth MCP、MiniMax 中国区真实生成和 ChatGPT 猫耳气泡播放：已验收
 - 播放键仅在音频就绪后可用；播放时布局保持稳定
@@ -94,6 +95,7 @@ MINIMAX_API_KEY=
 MINIMAX_GROUP_ID=
 MINIMAX_VOICE_ID=
 MINIMAX_MODEL=
+AURALIS_PROVIDER=minimax
 ```
 
 `MINIMAX_GROUP_ID` 在新版平台通常留空；旧账号只有在平台明确提供时才填写。
@@ -129,15 +131,18 @@ REST 的请求、错误码和播放器方法见
 
 | 环境变量 | 是否必填 | 用途 |
 | --- | --- | --- |
-| `MINIMAX_API_KEY` | 是 | 部署者自己的 MiniMax 中国区 API Key |
+| `MINIMAX_API_KEY` | 使用 MiniMax 时必填 | 部署者自己的 MiniMax 中国区 API Key |
 | `MINIMAX_GROUP_ID` | 否 | 新版平台通常留空；旧账号按平台提供值填写 |
-| `MINIMAX_VOICE_ID` | 是 | 部署者自己的音色 ID |
-| `MINIMAX_MODEL` | 是 | MiniMax 模型名称 |
+| `MINIMAX_VOICE_ID` | 使用 MiniMax 时必填 | 部署者自己的音色 ID |
+| `MINIMAX_MODEL` | 使用 MiniMax 时必填 | MiniMax 模型名称 |
+| `AURALIS_PROVIDER` | 否 | 默认 `minimax`；自定义本地模块设为 `custom` |
+| `AURALIS_CUSTOM_ADAPTER_PATH` | 使用 custom 时必填 | 自定义 adapter 的服务端绝对路径 |
 | `PUBLIC_V1_ACCESS_TOKEN` | 生产必填 | 非 loopback 时至少 32 字符且不含空白 |
 | `AURALIS_PUBLIC_ORIGIN` | 启用 MCP 时必填 | 部署服务的精确 HTTPS origin |
 | `AURALIS_OAUTH_CLIENT_ID` | 启用 MCP 时必填 | OAuth 客户端标识，8 至 128 个无空白字符 |
 | `AURALIS_OAUTH_CLIENT_SECRET` | 启用 MCP 时必填 | 至少 32 字符的服务端密钥 |
 | `AURALIS_OAUTH_REDIRECT_URI` | 启用 MCP 时建议填写 | ChatGPT 显示的精确 Callback URL |
+| `AURALIS_PLAYER_COLOR` | 否 | ChatGPT 猫耳气泡主色，默认 `#D8CEF2` |
 | `HOST` | 否 | 默认 `127.0.0.1`；云部署通常设为 `0.0.0.0` |
 | `PORT` | 否 | 默认 `3000`；云平台使用其注入值 |
 
@@ -160,11 +165,14 @@ API Key、GroupId、`voice_id`、模型和上游端点只来自服务端环境�
 ```text
 src/                    HTTP、OAuth、MCP、安全门禁与 provider adapters
 public/player/          锁定的猫耳播放器、视觉母版与预览页
+examples/               自定义本地 provider 模板
 test/                   离线回归、安全负例、MCP 与视觉锁测试
 test-support/           测试用 WAV 构造工具
 docs/ARCHITECTURE.md    两条接入线路与状态不变量
 docs/DEPLOYMENT.md      本地、Render 与 ChatGPT MCP 部署步骤
 docs/PLAYER-CONTRACT.md REST 与播放器稳定契约
+docs/CUSTOM-PLAYER.md   改主色、换成小狗等外观时必须保留的契约
+docs/LOCAL-PROVIDER.md  接入自定义本地 TTS provider 的步骤
 STATUS.md               当前验收事实与已知限制
 ```
 
@@ -174,18 +182,26 @@ STATUS.md               当前验收事实与已知限制
 <cat-ear-player color="#D8CEF2"></cat-ear-player>
 ```
 
+ChatGPT MCP 气泡通过 `AURALIS_PLAYER_COLOR` 设置同一主色。若要把猫耳换成小狗、
+小狐狸或自己的角色，请从
+[`public/player/custom-player-template.js`](public/player/custom-player-template.js) 开始，并遵守
+[`docs/CUSTOM-PLAYER.md`](docs/CUSTOM-PLAYER.md) 的五态与事件契约。
+
 ## 文档
 
 - [架构与调用线路](docs/ARCHITECTURE.md)
 - [部署与 ChatGPT 连接](docs/DEPLOYMENT.md)
 - [播放器与 REST 契约](docs/PLAYER-CONTRACT.md)
+- [自定义播放器外观](docs/CUSTOM-PLAYER.md)
+- [接入本地或自定义 TTS](docs/LOCAL-PROVIDER.md)
 - [当前状态](STATUS.md)
 - [版本记录](CHANGELOG.md)
 
 ## 范围外功能
 
 V1 不包含账号、收藏、声音馆、长期记忆、Dashboard、多用户后台、完整主题系统。
-Breeze 等本地 TTS 只保留 adapter 扩展位，不属于当前已实现功能。
+自定义 provider 的加载契约已经实现；Breeze 等具体本地模型仍需部署者自行实现 adapter，
+不属于当前仓库已附带的可运行引擎。
 
 ## License
 

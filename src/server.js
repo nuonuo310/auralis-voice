@@ -5,9 +5,11 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { loadConfig, resolveListenHost } = require('./config');
 const { createMiniMaxAdapter } = require('./adapters/minimax');
+const { loadCustomAdapter } = require('./adapters/custom-loader');
 const { TtsGateError, createTtsGate } = require('./tts-gate');
 const { createOAuthRuntime } = require('./oauth');
 const { createAuralisMcpRuntime } = require('./mcp');
+const { validatePcmWav } = require('./wav');
 
 const MAX_BODY_BYTES = 64 * 1024;
 const MAX_TEXT_LENGTH = 1000;
@@ -216,8 +218,18 @@ async function handleTts(req, res, adapter, gate) {
 
   const result = await gate.run(() => adapter.synthesize(text));
   if (!result || !Buffer.isBuffer(result.audio) || result.audio.length === 0
-    || !['audio/mpeg', 'audio/wav'].includes(result.mimeType)) {
-    throw new HttpError('INTERNAL_ERROR');
+    || result.mimeType !== 'audio/wav') {
+    throw new HttpError('PROVIDER_INVALID_AUDIO');
+  }
+  let metadata;
+  try {
+    metadata = validatePcmWav(result.audio);
+  } catch {
+    throw new HttpError('PROVIDER_INVALID_AUDIO');
+  }
+  if (!Number.isFinite(result.durationSeconds)
+    || Math.abs(result.durationSeconds - metadata.durationSeconds) > 0.001) {
+    throw new HttpError('PROVIDER_INVALID_AUDIO');
   }
 
   res.writeHead(200, {
@@ -268,7 +280,7 @@ function createRequestHandler({ adapter, gate = createTtsGate(), oauth = null, m
           }, { Allow: 'GET' });
           return;
         }
-        sendJson(res, 200, { status: 'ok', provider: 'minimax' });
+        sendJson(res, 200, { status: 'ok', provider: adapter.provider || 'custom' });
         return;
       }
 
@@ -293,37 +305,53 @@ function createRequestHandler({ adapter, gate = createTtsGate(), oauth = null, m
   };
 }
 
-function createVoiceServer({ adapter, accessToken = null, gate = null, oauthConfig = null }) {
+function createVoiceServer({
+  adapter,
+  accessToken = null,
+  gate = null,
+  oauthConfig = null,
+  playerColor = '#D8CEF2'
+}) {
   const ttsGate = gate || createTtsGate({ accessToken });
   const oauth = oauthConfig ? createOAuthRuntime(oauthConfig) : null;
-  const mcp = oauth ? createAuralisMcpRuntime({ adapter, gate: ttsGate, oauth }) : null;
+  const mcp = oauth
+    ? createAuralisMcpRuntime({ adapter, gate: ttsGate, oauth, playerColor })
+    : null;
   return http.createServer(createRequestHandler({ adapter, gate: ttsGate, oauth, mcp }));
 }
 
-function createConfiguredServer({ env = process.env, fetchImpl = globalThis.fetch } = {}) {
-  const config = loadConfig(env);
-  const adapter = createMiniMaxAdapter({
+function createAdapterFromConfig(config, { env = process.env, fetchImpl = globalThis.fetch } = {}) {
+  if (config.provider === 'custom') {
+    return loadCustomAdapter(config.customAdapterPath, env);
+  }
+  return createMiniMaxAdapter({
     apiKey: config.apiKey,
     groupId: config.groupId,
     voiceId: config.voiceId,
     model: config.model,
     fetchImpl
   });
-  return createVoiceServer({ adapter, accessToken: config.accessToken, oauthConfig: config.oauth });
+}
+
+function createConfiguredServer({ env = process.env, fetchImpl = globalThis.fetch } = {}) {
+  const config = loadConfig(env);
+  const adapter = createAdapterFromConfig(config, { env, fetchImpl });
+  return createVoiceServer({
+    adapter,
+    accessToken: config.accessToken,
+    oauthConfig: config.oauth,
+    playerColor: config.playerColor
+  });
 }
 
 function startFromEnv(env = process.env) {
   const config = loadConfig(env);
-  const adapter = createMiniMaxAdapter({
-    apiKey: config.apiKey,
-    groupId: config.groupId,
-    voiceId: config.voiceId,
-    model: config.model
-  });
+  const adapter = createAdapterFromConfig(config, { env });
   const server = createVoiceServer({
     adapter,
     accessToken: config.accessToken,
-    oauthConfig: config.oauth
+    oauthConfig: config.oauth,
+    playerColor: config.playerColor
   });
   server.listen(config.port, config.host, () => {
     console.log(`Voice service listening on port ${config.port}.`);
@@ -345,6 +373,7 @@ module.exports = {
   HttpError,
   MAX_BODY_BYTES,
   MAX_TEXT_LENGTH,
+  createAdapterFromConfig,
   createConfiguredServer,
   createRequestHandler,
   createVoiceServer,

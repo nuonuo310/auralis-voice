@@ -1,10 +1,13 @@
 'use strict';
 
 const net = require('node:net');
+const path = require('node:path');
 
 const MINIMAX_TTS_URL = 'https://api.minimaxi.com/v1/t2a_v2';
 const DEFAULT_PORT = 3000;
 const DEFAULT_HOST = '127.0.0.1';
+const DEFAULT_PLAYER_COLOR = '#D8CEF2';
+const DEFAULT_PROVIDER = 'minimax';
 const MIN_PUBLIC_TOKEN_LENGTH = 32;
 const REQUIRED_KEYS = Object.freeze([
   'MINIMAX_API_KEY',
@@ -17,7 +20,10 @@ const OPTIONAL_KEYS = Object.freeze([
   'AURALIS_PUBLIC_ORIGIN',
   'AURALIS_OAUTH_CLIENT_ID',
   'AURALIS_OAUTH_CLIENT_SECRET',
-  'AURALIS_OAUTH_REDIRECT_URI'
+  'AURALIS_OAUTH_REDIRECT_URI',
+  'AURALIS_PLAYER_COLOR',
+  'AURALIS_PROVIDER',
+  'AURALIS_CUSTOM_ADAPTER_PATH'
 ]);
 
 class ConfigError extends Error {
@@ -87,6 +93,45 @@ function parseAccessToken(rawToken) {
   return token;
 }
 
+function parsePlayerColor(rawColor) {
+  if (rawColor === undefined || rawColor === null || rawColor === '') {
+    return DEFAULT_PLAYER_COLOR;
+  }
+  if (typeof rawColor !== 'string') {
+    throw new ConfigError('AURALIS_PLAYER_COLOR must be a six-digit hex color.');
+  }
+  const color = rawColor.trim();
+  if (!/^#[0-9A-Fa-f]{6}$/.test(color)) {
+    throw new ConfigError('AURALIS_PLAYER_COLOR must be a six-digit hex color such as #D8CEF2.');
+  }
+  return color.toUpperCase();
+}
+
+function parseProviderConfig(env) {
+  const rawProvider = typeof env.AURALIS_PROVIDER === 'string'
+    ? env.AURALIS_PROVIDER.trim().toLowerCase()
+    : '';
+  const provider = rawProvider || DEFAULT_PROVIDER;
+  if (!['minimax', 'custom'].includes(provider)) {
+    throw new ConfigError('AURALIS_PROVIDER must be either minimax or custom.');
+  }
+
+  if (provider === 'custom') {
+    const adapterPath = typeof env.AURALIS_CUSTOM_ADAPTER_PATH === 'string'
+      ? env.AURALIS_CUSTOM_ADAPTER_PATH.trim()
+      : '';
+    if (!adapterPath) {
+      throw new ConfigError('AURALIS_CUSTOM_ADAPTER_PATH is required when AURALIS_PROVIDER=custom.');
+    }
+    if (!path.isAbsolute(adapterPath)) {
+      throw new ConfigError('AURALIS_CUSTOM_ADAPTER_PATH must be an absolute server-side path.');
+    }
+    return Object.freeze({ provider, adapterPath });
+  }
+
+  return Object.freeze({ provider, adapterPath: null });
+}
+
 function parseOAuthConfig(env) {
   const keys = [
     'AURALIS_PUBLIC_ORIGIN',
@@ -148,6 +193,7 @@ function loadConfig(env = process.env) {
   }
 
   const values = {};
+  const providerConfig = parseProviderConfig(env);
   const fieldByKey = {
     MINIMAX_API_KEY: 'apiKey',
     MINIMAX_VOICE_ID: 'voiceId',
@@ -155,7 +201,7 @@ function loadConfig(env = process.env) {
   };
   const missing = [];
 
-  for (const key of REQUIRED_KEYS) {
+  for (const key of providerConfig.provider === 'minimax' ? REQUIRED_KEYS : []) {
     const rawValue = env[key];
     if (typeof rawValue !== 'string' || rawValue.trim() === '') {
       missing.push(key);
@@ -173,6 +219,9 @@ function loadConfig(env = process.env) {
     ? rawGroupId.trim()
     : null;
   values.host = resolveListenHost(env);
+  values.provider = providerConfig.provider;
+  values.customAdapterPath = providerConfig.adapterPath;
+  values.playerColor = parsePlayerColor(env.AURALIS_PLAYER_COLOR);
   values.accessToken = parseAccessToken(env.PUBLIC_V1_ACCESS_TOKEN);
   values.oauth = parseOAuthConfig(env);
   if (!isLoopbackHost(values.host)
@@ -188,7 +237,9 @@ function loadConfig(env = process.env) {
 module.exports = {
   ConfigError,
   DEFAULT_HOST,
+  DEFAULT_PLAYER_COLOR,
   DEFAULT_PORT,
+  DEFAULT_PROVIDER,
   MINIMAX_TTS_URL,
   MIN_PUBLIC_TOKEN_LENGTH,
   OPTIONAL_KEYS,
@@ -197,6 +248,8 @@ module.exports = {
   loadConfig,
   parseAccessToken,
   parseOAuthConfig,
+  parsePlayerColor,
   parsePort,
+  parseProviderConfig,
   resolveListenHost
 };

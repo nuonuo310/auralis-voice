@@ -6,6 +6,20 @@
 
 - 暂无。
 
+## 0.1.1 - 2026-11-21
+
+### Added
+
+- `AURALIS_PLAYER_COLOR`：直接配置 ChatGPT 猫耳气泡主色。
+- 显式 `custom` provider 模块入口、绝对路径门禁和可复制的本地 adapter 模板。
+- 中性播放器换皮模板，以及自定义播放器与本地 provider 的完整说明。
+
+### Changed
+
+- REST 与 MCP 统一验证所有 provider 返回的 16 kHz 单声道 PCM16 WAV 和真实时长。
+- 健康检查显示当前 adapter 的安全 provider 名称。
+- 离线回归扩展为 `81/81`。
+
 ## 0.1.0 - 2026-11-20
 
 首个公开可用基线。

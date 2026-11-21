@@ -33,10 +33,18 @@ function loadModules() {
   return modulesPromise;
 }
 
-function buildWidgetHtml(playerSource) {
+function normalizePlayerColor(playerColor) {
+  if (typeof playerColor !== 'string' || !/^#[0-9A-Fa-f]{6}$/.test(playerColor)) {
+    throw new TypeError('Player color must be a six-digit hex color.');
+  }
+  return playerColor.toUpperCase();
+}
+
+function buildWidgetHtml(playerSource, playerColor = '#D8CEF2') {
   if (typeof playerSource !== 'string' || playerSource.length < 1000 || playerSource.includes('</script')) {
     throw new Error('Locked player source is unavailable.');
   }
+  const safePlayerColor = normalizePlayerColor(playerColor);
 
   const bridge = String.raw`
 const player = document.querySelector('#auralis-player');
@@ -82,7 +90,8 @@ function wavU32(bytes, position) {
 }
 
 function decodeAudio(record) {
-  if (!record || record.source !== 'minimax' || record.generated !== true
+  if (!record || typeof record.source !== 'string'
+    || !/^[a-z0-9][a-z0-9_-]{0,31}$/.test(record.source) || record.generated !== true
     || record.audioUrl !== undefined || record.audioMimeType !== 'audio/wav'
     || typeof record.durationSeconds !== 'number'
     || !Number.isFinite(record.durationSeconds)
@@ -350,7 +359,7 @@ request('ui/initialize', {
 <body>
   <main>
     <div id="auralis-player-frame">
-      <cat-ear-player id="auralis-player" color="#D8CEF2"></cat-ear-player>
+      <cat-ear-player id="auralis-player" color="${safePlayerColor}"></cat-ear-player>
     </div>
     <p id="auralis-subtitle"></p>
     <p id="auralis-status">正在准备语音…</p>
@@ -378,7 +387,7 @@ function controlledToolError(error) {
   return error && allowed.has(error.code) ? error.code : 'TTS_REQUEST_FAILED';
 }
 
-function createAuralisMcpRuntime({ adapter, gate, oauth } = {}) {
+function createAuralisMcpRuntime({ adapter, gate, oauth, playerColor = '#D8CEF2' } = {}) {
   if (!adapter || typeof adapter.synthesize !== 'function') throw new TypeError('A TTS adapter is required.');
   if (!gate || typeof gate.run !== 'function') throw new TypeError('A TTS gate is required.');
   if (!oauth || typeof oauth.isAuthorized !== 'function' || typeof oauth.challenge !== 'function') {
@@ -386,7 +395,11 @@ function createAuralisMcpRuntime({ adapter, gate, oauth } = {}) {
   }
 
   const playerSource = fs.readFileSync(PLAYER_SOURCE_PATH, 'utf8');
-  const widgetHtml = buildWidgetHtml(playerSource);
+  const widgetHtml = buildWidgetHtml(playerSource, playerColor);
+  const providerName = typeof adapter.provider === 'string'
+    && /^[a-z0-9][a-z0-9_-]{0,31}$/.test(adapter.provider)
+    ? adapter.provider
+    : 'custom';
 
   async function createServer() {
     const {
@@ -488,7 +501,7 @@ function createAuralisMcpRuntime({ adapter, gate, oauth } = {}) {
                 version: 1,
                 record: {
                   text: normalizedText,
-                  source: 'minimax',
+                  source: providerName,
                   generated: true,
                   audioMimeType: 'audio/wav',
                   durationSeconds: metadata.durationSeconds,
@@ -579,5 +592,6 @@ module.exports = {
   buildWidgetHtml,
   controlledToolError,
   createAuralisMcpRuntime,
-  loadModules
+  loadModules,
+  normalizePlayerColor
 };

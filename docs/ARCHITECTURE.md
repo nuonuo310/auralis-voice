@@ -10,7 +10,8 @@
 | `src/server.js` | HTTP 路由、静态白名单、REST 请求验证 | 保存用户账号或音频 |
 | `src/tts-gate.js` | Bearer 校验、6 次/60 秒限流、单并发 | 分布式配额 |
 | `src/adapters/minimax.js` | 调用 MiniMax 中国区并规范化响应 | 接受客户端覆盖模型参数 |
-| `src/adapters/breeze.js` | 保留本地 TTS provider 扩展位 | 在 V1 中执行真实生成 |
+| `src/adapters/custom-loader.js` | 按部署者绝对路径加载自定义 provider | 自动发现或下载本地模型 |
+| `src/adapters/breeze.js` | 保留 Breeze 专用占位 | 在 V1 中执行真实 Breeze 生成 |
 | `src/wav.js` | 校验 16 kHz、单声道、PCM16 WAV | 转码任意音频格式 |
 | `src/oauth.js` | OAuth 发现、PKCE、授权码与令牌 | 持久化令牌存储 |
 | `src/mcp.js` | MCP 工具、私有音频元数据、ChatGPT 气泡宿主 | 把音频写进普通模型文本 |
@@ -18,19 +19,21 @@
 
 ## Provider 扩展边界
 
-V1 的真实生成线路固定使用 MiniMax，但服务端保留 provider adapter 边界，方便以后接入
-本地 TTS。当前 `breeze.js` 是 fail-closed 占位：调用时只返回
-`ADAPTER_NOT_IMPLEMENTED`，不会静默切换、自动重试或回退到付费 provider。
+V1 默认使用 MiniMax。部署者也可以显式设置 `AURALIS_PROVIDER=custom`，并通过
+`AURALIS_CUSTOM_ADAPTER_PATH` 加载自己的服务端 adapter。加载路径必须是绝对路径，
+模块必须满足固定工厂与 provider 名称约束。当前 `breeze.js` 仍是 fail-closed 占位：
+调用时只返回 `ADAPTER_NOT_IMPLEMENTED`，不会静默切换、自动重试或回退到付费 provider。
 
-未来本地 adapter 若要进入运行链路，至少必须满足：
+自定义 adapter 进入运行链路时必须满足：
 
-- 接受服务端已经验证过的文本和中止信号。
+- 接受服务端已经验证过的文本；不得从请求体读取模型路径、端点或密钥。
 - 返回 16 kHz、单声道、PCM16 WAV，或在进入播放器前完成同等严格的规范化。
 - 复用现有鉴权、限流、单并发、错误脱敏和真实音频校验。
 - 由部署者明确选择 provider；失败时不自动改走另一条可能计费的线路。
 
 `POST /api/tts` 是本地应用接口，provider adapter 是生成引擎接口。两者彼此独立，
-因此保留本地引擎扩展位不会改变现有 REST 或 ChatGPT MCP 的稳定契约。
+因此选择本地引擎不会改变现有 REST 或 ChatGPT MCP 的稳定契约。完整步骤见
+[`LOCAL-PROVIDER.md`](LOCAL-PROVIDER.md)。
 
 ## REST 线路
 
@@ -53,7 +56,8 @@ sequenceDiagram
     P-->>H: statechange / playererror
 ```
 
-只要鉴权、限流、并发或输入校验失败，MiniMax 就不会收到请求。
+只要鉴权、限流、并发或输入校验失败，当前选择的 provider 就不会收到请求。图中
+MiniMax 表示默认线路；选择 `custom` 时只替换生成节点。
 
 ## ChatGPT MCP 线路
 
@@ -102,7 +106,7 @@ stateDiagram-v2
 
 ## 信任边界
 
-1. MiniMax 密钥、GroupId、`voice_id` 和模型只存在于服务端环境。
+1. MiniMax 密钥、GroupId、`voice_id`、模型和自定义 provider 配置只存在于服务端环境。
 2. REST Bearer token 不得写进公开前端；由受控宿主在当前会话提供。
 3. MCP OAuth client secret 只存在于服务端和 ChatGPT 私有连接配置。
 4. OAuth access/refresh token 当前只保存在单进程内存中，部署重启后失效。

@@ -12,7 +12,7 @@ npm install
 npm test
 ```
 
-发布基线应为 `77/77` 通过、0 失败。
+发布基线应为 `81/81` 通过、0 失败。
 
 复制 `.env.example` 为 `.env`，填写部署者自己的 MiniMax 配置。本地 loopback
 开发可以暂时留空 `PUBLIC_V1_ACCESS_TOKEN`：
@@ -36,6 +36,7 @@ MINIMAX_API_KEY=
 MINIMAX_GROUP_ID=
 MINIMAX_VOICE_ID=
 MINIMAX_MODEL=
+AURALIS_PROVIDER=minimax
 PUBLIC_V1_ACCESS_TOKEN=
 HOST=0.0.0.0
 ```
@@ -44,6 +45,11 @@ HOST=0.0.0.0
 - `MINIMAX_GROUP_ID` 在新版平台通常留空。
 - `PORT` 使用平台自动注入值，不要固定覆盖。
 - 非 loopback 缺少合格访问令牌时，服务会 fail closed 并拒绝启动。
+- ChatGPT 气泡需要换主色时可填写 `AURALIS_PLAYER_COLOR=#D8CEF2`。
+
+若使用本地或自定义 TTS，不要同时伪装成 MiniMax；按
+[`LOCAL-PROVIDER.md`](LOCAL-PROVIDER.md) 设置 `AURALIS_PROVIDER=custom` 和服务端
+adapter 绝对路径。
 
 ## 3. Render Web Service
 

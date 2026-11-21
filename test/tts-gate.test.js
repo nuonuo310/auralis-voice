@@ -14,6 +14,7 @@ const { loadConfig, isLoopbackHost } = require('../src/config');
 const { createConfiguredServer, createVoiceServer } = require('../src/server');
 const { AdapterError } = require('../src/adapters/minimax');
 const { createBreezeAdapter } = require('../src/adapters/breeze');
+const { makePcmWav } = require('../test-support/wav');
 
 const TOKEN = 't'.repeat(32);
 const WRONG_TOKEN = 'w'.repeat(32);
@@ -79,7 +80,7 @@ async function startServer({ accessToken = null, gate = null, synthesize } = {})
       if (synthesize) {
         return synthesize(text, providerCalls);
       }
-      return { audio: Buffer.from('ID3'), mimeType: 'audio/mpeg' };
+      return { audio: makePcmWav(), mimeType: 'audio/wav', durationSeconds: 0.25 };
     }
   };
   const server = createVoiceServer({ adapter, accessToken, gate });
@@ -178,8 +179,8 @@ test('a correct bearer token reaches the provider exactly once', async () => {
   try {
     const response = await postTts(baseUrl, { token: TOKEN });
     assert.equal(response.status, 200);
-    assert.equal(response.headers['content-type'], 'audio/mpeg');
-    assert.deepEqual(response.body, Buffer.from('ID3'));
+    assert.equal(response.headers['content-type'], 'audio/wav');
+    assert.deepEqual(response.body, makePcmWav());
     assert.equal(providerCalls(), 1);
   } finally {
     await stopServer(server);
@@ -238,7 +239,7 @@ test('a second concurrent synthesis is rejected as TTS_BUSY', async () => {
     synthesize: async () => {
       markStarted();
       await released;
-      return { audio: Buffer.from('ID3'), mimeType: 'audio/mpeg' };
+      return { audio: makePcmWav(), mimeType: 'audio/wav', durationSeconds: 0.25 };
     }
   });
   try {
@@ -265,7 +266,7 @@ test('provider failure releases concurrency while retaining the rate-limit recor
       if (shouldFail) {
         throw new AdapterError('PROVIDER_NETWORK_ERROR', 'mock failure');
       }
-      return { audio: Buffer.from('ID3'), mimeType: 'audio/mpeg' };
+      return { audio: makePcmWav(), mimeType: 'audio/wav', durationSeconds: 0.25 };
     }
   });
   try {

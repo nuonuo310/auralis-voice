@@ -7,6 +7,7 @@ const { once } = require('node:events');
 const { loadConfig, ConfigError } = require('../src/config');
 const { CALLBACK_URL, OAUTH_SCOPE } = require('../src/oauth');
 const { createVoiceServer } = require('../src/server');
+const { buildWidgetHtml } = require('../src/mcp');
 const { makePcmWav } = require('../test-support/wav');
 
 const ORIGIN = 'https://auralis.example.com';
@@ -25,6 +26,7 @@ function validEnv(extra = {}) {
 async function startServer() {
   const calls = { provider: 0 };
   const adapter = {
+    provider: 'minimax',
     async synthesize() {
       calls.provider += 1;
       return { audio: makePcmWav(), mimeType: 'audio/wav', durationSeconds: 0.25 };
@@ -38,6 +40,16 @@ async function startServer() {
   await once(server, 'listening');
   return { server, calls, baseUrl: `http://127.0.0.1:${server.address().port}` };
 }
+
+test('MCP widget accepts only a normalized six-digit player color', () => {
+  const playerSource = require('node:fs').readFileSync(
+    require('node:path').join(__dirname, '..', 'public', 'player', 'cat-ear-player.js'),
+    'utf8'
+  );
+  assert.match(buildWidgetHtml(playerSource, '#A1B2C3'), /color="#A1B2C3"/);
+  assert.throws(() => buildWidgetHtml(playerSource, 'red'), /six-digit hex/);
+  assert.throws(() => buildWidgetHtml(playerSource, '#fff\" onload=\"alert(1)'), /six-digit hex/);
+});
 
 async function stopServer(server) {
   server.close();

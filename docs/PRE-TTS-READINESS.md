@@ -15,7 +15,7 @@
 - 可选：`MINIMAX_GROUP_ID`；新版平台通常留空
 - loopback 可不配置 `PUBLIC_V1_ACCESS_TOKEN`
 - 非 loopback 必须配置至少 32 字符且不含空白的 `PUBLIC_V1_ACCESS_TOKEN`
-- Breeze 仅保留 adapter 占位，不进入 V1 运行链路
+- 本记录验收时 Breeze 仅保留 adapter 占位；当前通用 custom provider 状态见根目录 `STATUS.md`
 
 ## 安全门禁
 
@@ -36,7 +36,7 @@
 
 ## 验证基线
 
-- 完整离线测试：77/77 通过，0 失败
+- 本记录验收时完整离线测试：77/77 通过，0 失败；当前基线见根目录 `STATUS.md`
 - 鉴权、限流、单并发、并发释放和伪造错误 fail-closed 已覆盖
 - Breeze 占位兼容已覆盖
 - 视觉锁定已覆盖

@@ -1,6 +1,8 @@
 # 播放器接入契约
 
-Auralis Voice 的服务端负责验证请求、执行安全门禁、调用 MiniMax，并返回经校验的 16 kHz 单声道 PCM WAV。猫耳播放器只管理客户端音频和五态，不保存服务端状态。
+Auralis Voice 的服务端负责验证请求、执行安全门禁、调用当前明确选择的 provider，
+并返回经校验的 16 kHz 单声道 PCM WAV。猫耳播放器只管理客户端音频和五态，
+不保存服务端状态。
 
 ## POST /api/tts
 
@@ -61,7 +63,8 @@ loopback 本地开发未配置 `PUBLIC_V1_ACCESS_TOKEN` 时可省略 Authorizati
 }
 ```
 
-健康检查不需要 Authorization，也不包含配置内容。
+健康检查不需要 Authorization，也不包含配置内容。选择自定义 provider 时，
+`provider` 值为 adapter 声明的安全名称。
 
 ## 稳定错误码
 
@@ -81,12 +84,12 @@ loopback 本地开发未配置 `PUBLIC_V1_ACCESS_TOKEN` 时可省略 Authorizati
 | 405 | `METHOD_NOT_ALLOWED` | HTTP 方法不允许 |
 | 408 | `REQUEST_ABORTED` | 请求被中止 |
 | 501 | `ADAPTER_NOT_IMPLEMENTED` | adapter 尚未实现 |
-| 502 | `PROVIDER_HTTP_ERROR` | MiniMax 返回 HTTP 错误 |
-| 502 | `PROVIDER_BUSINESS_ERROR` | MiniMax 返回业务错误 |
-| 502 | `PROVIDER_INVALID_RESPONSE` | MiniMax 响应结构无效 |
+| 502 | `PROVIDER_HTTP_ERROR` | provider 返回 HTTP 错误 |
+| 502 | `PROVIDER_BUSINESS_ERROR` | provider 返回业务错误 |
+| 502 | `PROVIDER_INVALID_RESPONSE` | provider 响应结构无效 |
 | 502 | `PROVIDER_INVALID_AUDIO` | 上游音频编码无效，或未满足 PCM WAV 契约 |
-| 502 | `PROVIDER_NETWORK_ERROR` | MiniMax 网络不可达 |
-| 504 | `PROVIDER_TIMEOUT` | MiniMax 请求超过 120 秒 |
+| 502 | `PROVIDER_NETWORK_ERROR` | 当前 provider 网络不可达 |
+| 504 | `PROVIDER_TIMEOUT` | 当前 provider 请求超时 |
 | 500 | `INTERNAL_ERROR` | 服务端内部错误 |
 
 `GET /api/tts` 在鉴权前返回 HTTP 405 和 `Allow: POST`，不会调用 provider。
@@ -100,6 +103,8 @@ loopback 本地开发未配置 `PUBLIC_V1_ACCESS_TOKEN` 时可省略 Authorizati
 ```
 
 `color` 属性是运行时颜色入口。`player.config.json` 只是示例值，不会被组件自动读取。
+ChatGPT MCP 气泡的对应入口是服务端环境变量 `AURALIS_PLAYER_COLOR`。完整换皮契约见
+[`CUSTOM-PLAYER.md`](CUSTOM-PLAYER.md)。
 
 公开方法：
 

@@ -1,8 +1,8 @@
 {
   "name": "auralis-voice",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
-  "description": "Self-hosted MiniMax China TTS voice suite for GPT desktop with a secure API and animated playback UI.",
+  "description": "Self-hosted TTS bridge for ChatGPT and local apps with secure provider adapters and an animated player.",
   "type": "commonjs",
   "engines": {
     "node": ">=20"
