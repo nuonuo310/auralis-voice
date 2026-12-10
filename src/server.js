@@ -9,6 +9,7 @@ const { loadCustomAdapter } = require('./adapters/custom-loader');
 const { TtsGateError, createTtsGate } = require('./tts-gate');
 const { createOAuthRuntime } = require('./oauth');
 const { createPostgresOAuthStore } = require('./oauth-store');
+const { createD1OAuthStore } = require('./oauth-d1-store');
 const { createAuralisMcpRuntime } = require('./mcp');
 const { validatePcmWav } = require('./wav');
 
@@ -337,15 +338,20 @@ function createAdapterFromConfig(config, { env = process.env, fetchImpl = global
 function createConfiguredServer({ env = process.env, fetchImpl = globalThis.fetch } = {}) {
   const config = loadConfig(env);
   const adapter = createAdapterFromConfig(config, { env, fetchImpl });
-  const store = config.oauthStore.type === 'postgres'
-    ? createPostgresOAuthStore({ connectionString: config.oauthStore.databaseUrl }) : null;
+  const storage = config.oauthStore;
+  let store;
+  if (storage.type === 'postgres') {
+    store = createPostgresOAuthStore({ connectionString: storage.databaseUrl });
+  } else if (storage.type === 'd1') {
+    store = createD1OAuthStore({ origin: storage.origin, secret: storage.secret, fetchImpl });
+  }
   const server = createVoiceServer({
     adapter,
     accessToken: config.accessToken,
     oauthConfig: store ? { ...config.oauth, store } : config.oauth,
     playerColor: config.playerColor
   });
-  if (store) server.once('close', () => { void store.close().catch(() => {}); });
+  if (store?.close) server.once('close', () => { void store.close().catch(() => {}); });
   return server;
 }
 

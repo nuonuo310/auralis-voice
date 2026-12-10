@@ -12,10 +12,11 @@ Render Free 闲置 15 分钟后会休眠，唤醒约需一分钟；本机文件�
 
 - 默认 `AURALIS_OAUTH_STORE=memory`，保持原行为，不连接数据库。
 - 可选 `postgres` 使用独立于应用实例生命周期的 PostgreSQL。数据库必须由部署者自己提供并确认存储及费用。
-- 不创建数据库、不申请权限、不读取别的项目凭据、不改线上配置、不自动迁移。
+- 可选 `d1` 通过独立 Cloudflare Worker 访问专用数据库。配置和验收步骤见 [Cloudflare D1](OAUTH-D1.md)。
+- 数据库迁移及线上配置由部署者执行。
 - 不承诺一个免费、永久在线的数据库套餐。Render Free Postgres 目前有 30 天到期限制，须由部署者选择符合自己要求的资源。
 
-## 部署者准备
+## PostgreSQL 部署准备
 
 1. 先备份部署者自己选定数据库的相关数据，确认其中尚无冲突表名。
 2. 由部署者使用数据库管理入口审阅并执行 `migrations/001-oauth-store.sql`。运行时只使用这一张专用表，不需要自动建表权限。
@@ -31,7 +32,7 @@ AURALIS_OAUTH_DATABASE_URL=
 4. 保留既有 origin、client ID、client secret、callback 和 `voice:speak` 范围。它们的任一变化都会形成不同命名空间，旧令牌不会被新配置接纳。
 5. 切换前的内存令牌无法凭空迁移；首次切换需要重新连接一次。完成后再做不计费恢复测试。
 
-## 不计费真实验收的完成线
+## PostgreSQL 不计费线上验收
 
 - 在所选数据库执行迁移并启用 postgres 配置；只调用免费提示音工具，先确认连接正常。
 - 重启同一个 Render 应用，保留 origin/client/secret/callback 和同一数据库。
@@ -41,7 +42,7 @@ AURALIS_OAUTH_DATABASE_URL=
 
 这些步骤目前均未在真实托管环境执行。需要部署者单独批准相应目标资源与服务变更后才能进行。
 
-## 存储与故障行为
+## PostgreSQL 存储与故障行为
 
 数据库中只有配置分区摘要、凭据摘要、种类、过期时间与授权码的 PKCE challenge；没有原始访问令牌、刷新令牌、client secret、语音正文或音频。过期行在本命名空间后续写入时清理；不再使用的旧配置分区可由部署者按过期时间自行清理。
 

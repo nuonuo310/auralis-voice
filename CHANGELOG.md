@@ -2,6 +2,11 @@
 
 本项目使用语义化版本说明源码基线；发布包和标签以 GitHub Releases 的实际条目为准。
 
+## 0.3.0 - 2026-12-11
+
+- 新增可选 Cloudflare D1 OAuth 存储，包含 Worker、迁移和 Render 配置指南。
+- 本机 Workers 和持久 D1 模拟库通过重启、并发刷新及不计费提示音回归。独立 Render Free 服务和托管 Cloudflare D1 的手动重启验证通过，原 ChatGPT 连接在重启后取到的新提示音卡已在 iPhone 确认可听。
+
 ## 0.2.0 - 2026-12-11
 
 ### Added

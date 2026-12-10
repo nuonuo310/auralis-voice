@@ -23,6 +23,8 @@ const OPTIONAL_KEYS = Object.freeze([
   'AURALIS_OAUTH_REDIRECT_URI',
   'AURALIS_OAUTH_STORE',
   'AURALIS_OAUTH_DATABASE_URL',
+  'AURALIS_OAUTH_D1_ORIGIN',
+  'AURALIS_OAUTH_D1_SECRET',
   'AURALIS_PLAYER_COLOR',
   'AURALIS_PROVIDER',
   'AURALIS_CUSTOM_ADAPTER_PATH'
@@ -192,10 +194,34 @@ function parseOAuthConfig(env) {
 function parseOAuthStoreConfig(env, oauth) {
   const type = env.AURALIS_OAUTH_STORE?.trim() || 'memory';
   const databaseUrl = env.AURALIS_OAUTH_DATABASE_URL?.trim() || null;
-  if (!['memory', 'postgres'].includes(type)) throw new ConfigError('AURALIS_OAUTH_STORE must be memory or postgres.');
-  if (type === 'memory') {
-    if (databaseUrl) throw new ConfigError('Set AURALIS_OAUTH_STORE=postgres to use AURALIS_OAUTH_DATABASE_URL.');
-    return Object.freeze({ type, databaseUrl: null });
+  const d1Origin = env.AURALIS_OAUTH_D1_ORIGIN?.trim() || null;
+  const d1Secret = env.AURALIS_OAUTH_D1_SECRET?.trim() || null;
+  if (!['memory', 'postgres', 'd1'].includes(type)) {
+    throw new ConfigError('AURALIS_OAUTH_STORE must be memory, postgres or d1.');
+  }
+  if (databaseUrl && type !== 'postgres') {
+    throw new ConfigError('Set AURALIS_OAUTH_STORE=postgres to use AURALIS_OAUTH_DATABASE_URL.');
+  }
+  if ((d1Origin || d1Secret) && type !== 'd1') {
+    throw new ConfigError('Set AURALIS_OAUTH_STORE=d1 to use the D1 Worker settings.');
+  }
+  if (type === 'memory') return Object.freeze({ type, databaseUrl: null });
+  if (type === 'd1') {
+    if (!oauth || !d1Origin || !d1Secret) {
+      throw new ConfigError('D1 OAuth storage requires OAuth configuration, AURALIS_OAUTH_D1_ORIGIN and AURALIS_OAUTH_D1_SECRET.');
+    }
+    let origin;
+    try { origin = new URL(d1Origin); } catch {
+      throw new ConfigError('AURALIS_OAUTH_D1_ORIGIN must be an HTTPS origin.');
+    }
+    if (origin.protocol !== 'https:' || origin.username || origin.password ||
+      origin.pathname !== '/' || origin.search || origin.hash) {
+      throw new ConfigError('AURALIS_OAUTH_D1_ORIGIN must be an HTTPS origin.');
+    }
+    if (!/^[a-f0-9]{64}$/.test(d1Secret)) {
+      throw new ConfigError('AURALIS_OAUTH_D1_SECRET must be 64 lowercase hexadecimal characters.');
+    }
+    return Object.freeze({ type, origin: origin.origin, secret: d1Secret });
   }
   if (!oauth || !databaseUrl) throw new ConfigError('PostgreSQL OAuth storage requires OAuth configuration and AURALIS_OAUTH_DATABASE_URL.');
   try {
