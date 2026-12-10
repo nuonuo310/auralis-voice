@@ -1,6 +1,6 @@
 # Isolated iOS tone candidate
 
-Status: candidate deployed and owner-reported iPhone fixed-tone playback confirmed on 2026-12-11 (Asia/Shanghai); main/release integration remains pending.
+Status: candidate deployed and owner-reported iPhone fixed-tone playback confirmed on 2026-12-11 (Asia/Shanghai); this document archives that bounded test; source version 0.1.2 includes the check and phone guidance.
 
 Base: `24c391a833e286edf2e6e13f26e2eb2ca928f29b`.
 

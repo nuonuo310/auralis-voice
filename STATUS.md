@@ -4,7 +4,7 @@
 
 ## 当前基线
 
-- 本分支准备 `0.1.2`，尚未合并 `main` 或创建正式 release；公开基线仍为 `0.1.1`。
+- 源码版本：`0.1.2`。版本标签和发布包以 GitHub Releases 实际条目为准。
 - 新增免费提示音工具 `auralis_ios_tone_check`，通过既有私有音频元数据与猫耳播放器传递固定 WAV，零 provider 请求。
 - MiniMax：固定中国区 `t2a_v2`；服务端输出并验证 16 kHz 单声道 PCM16 WAV。
 - REST：Bearer 鉴权、6 次/60 秒单实例限流、单并发保护和固定错误结构已接入。
