@@ -11,16 +11,17 @@ Auralis Voice 是一套可自行部署的轻量语音系统。它把 MiniMax 中
 
 ## 已验证使用范围
 
-> 当前公开基线已在**电脑端 ChatGPT 网页版**完成真实语音生成与原生猫耳气泡播放验收。
+电脑端 ChatGPT 网页版已完成真实语音生成与猫耳气泡播放验收。
 
-这表示电脑浏览器中的 ChatGPT 会话已经可以调用 Auralis，并在当前对话内返回和播放
-语音气泡。手机浏览器与 ChatGPT 手机 App 尚未纳入本次公开验收范围；这不代表一定
-不可用，只表示仓库当前不把移动端支持写成已经验证的能力。
+2026-12-11，维护者在 iPhone 端对同一张免费提示音卡进行人工对照：静音开启时卡片可播放、显示时长但无声；关闭静音后明确听到声音。该次测试沿用现有 Web Audio 播放实现，没有修改音频播放代码。
+
+这补充了 iPhone 上固定 WAV 的交付与手动播放证据，不能扩展为所有 iOS 版本、所有客户端或通用版付费人声已逐项验收。手机浏览器尚未单独验收。具体步骤与证据边界见 [iPhone 播放与静音排查](docs/IOS-PLAYBACK.md)。
 
 
 ## 特性
 
 - 默认调用 MiniMax 中国区 `t2a_v2`；所有 provider 输出都严格校验为 16 kHz 单声道 PCM WAV。
+- 提供不计费的 `auralis_ios_tone_check`：先验证猫耳卡片能否出声，再决定是否使用付费语音。
 - 提供两条接入线路：Bearer 保护的 REST API，以及 OAuth 保护的 ChatGPT MCP。
 - 在鉴权、限流或并发门禁失败时，不调用上游 provider。
 - 猫耳播放器包含 `idle`、`loading`、`playing`、`paused`、`ended` 五态。
@@ -78,10 +79,11 @@ flowchart LR
 
 ## 当前状态
 
-- 公开基线：`0.1.1`
-- 离线测试：`81/81` 通过
+- 本分支待发布版本：`0.1.2`（公开 `main` 的版本以其实际文件为准）
+- 离线测试：`82/82` 通过
 - JavaScript 语法检查与视觉哈希锁：通过
 - REST、OAuth MCP、MiniMax 中国区真实生成和电脑端 ChatGPT 网页版猫耳气泡播放：已验收
+- iPhone 固定提示音：维护者人工确认，关闭静音后听到；该次未改播放实现
 - 播放键仅在音频就绪后可用；播放时布局保持稳定
 
 当前限制：OAuth 授权码、访问令牌和刷新令牌只保存在单个服务进程内存中。
@@ -130,6 +132,7 @@ node --env-file=.env src/server.js
 | --- | --- | --- | --- |
 | REST | `POST /api/tts` | 本地应用、桌面宿主、自建前端 | Bearer token |
 | ChatGPT MCP | `/mcp` | ChatGPT 私有插件与猫耳气泡 | OAuth 2.0 + PKCE |
+| 免费提示音 | MCP `auralis_ios_tone_check`，参数 `{}` | 检查实际音频交付与手动播放，不调用 TTS | OAuth 2.0 + PKCE |
 | 视觉预览 | `/player/preview.html` | 不调用 TTS 的五态检查 | 无 |
 
 REST 的请求、错误码和播放器方法见
@@ -203,6 +206,7 @@ ChatGPT MCP 气泡通过 `AURALIS_PLAYER_COLOR` 设置同一主色。若要把�
 - [播放器与 REST 契约](docs/PLAYER-CONTRACT.md)
 - [自定义播放器外观](docs/CUSTOM-PLAYER.md)
 - [接入本地或自定义 TTS](docs/LOCAL-PROVIDER.md)
+- [iPhone 播放与静音排查](docs/IOS-PLAYBACK.md)
 - [当前状态](STATUS.md)
 - [版本记录](CHANGELOG.md)
 
