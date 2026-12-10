@@ -31,7 +31,7 @@
 
 - 使用 PostgreSQL 需要自己的持久数据库、迁移和两个配置项；从旧内存模式切换时需重新连接一次，内存中已有凭据无法自动迁移。
 - 已用本机 Workers 运行环境和持久 D1 模拟库验证应用及 Worker 重启、免费提示音、并发刷新和故障关闭。
-- 独立 Render Free 与托管 Cloudflare D1 的手动重启通过，原 OAuth 访问和刷新令牌均可继续使用；同轮 ChatGPT iPhone 听感需实机确认。
+- 独立 Render Free 与托管 Cloudflare D1 的手动重启通过，原 OAuth 访问和刷新令牌均可继续使用。用同一 ChatGPT 连接在重启前后各拿到新的免费提示音卡，维护者在 iPhone 关闭静音后确认重启后的卡片可听。
 - Render Free 休眠策略未改变；默认 memory 仍会在应用重启后丢登录。
 - 限流与单并发仍属于单进程状态，未改成分布式配额；项目仍面向个人自用或小范围受控接入。
 - Breeze 可运行成品 adapter、Render Blueprint 和持久化多用户配额不在本次交付中。

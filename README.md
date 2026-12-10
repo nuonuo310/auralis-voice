@@ -22,7 +22,7 @@ Auralis Voice 是一套可自行部署的轻量语音系统。它把 MiniMax 中
 
 `0.3.0` 支持选择 PostgreSQL 或 Cloudflare D1 保存 OAuth 登录，默认仍为内存。部署者准备自己的持久数据库并按指南配置后，登录凭据可跨应用进程重启保留。Render Free 仍会按平台规则休眠。
 
-已通过 88 项离线回归、真实 PostgreSQL 18.7 的本机验证，以及本机 Workers 运行环境的 D1 重启与并发刷新验证。D1 也已通过独立 Render Free 服务的手动重启验证，原 OAuth 登录还能调用免费提示音。见 [OAuth 持久化](docs/OAUTH-PERSISTENCE.md) 和 [Cloudflare D1 配置](docs/OAUTH-D1.md)。
+已通过 88 项离线回归、真实 PostgreSQL 18.7 的本机验证，以及本机 Workers 运行环境的 D1 重启与并发刷新验证。D1 也已通过独立 Render Free 服务的手动重启验证。原 ChatGPT 连接在重启后直接拿到新的免费提示音卡，维护者在 iPhone 确认有声。见 [OAuth 持久化](docs/OAUTH-PERSISTENCE.md) 和 [Cloudflare D1 配置](docs/OAUTH-D1.md)。
 
 ## 特性
 
