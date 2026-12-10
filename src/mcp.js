@@ -572,7 +572,14 @@ function createAuralisMcpRuntime({ adapter, gate, oauth, playerColor = '#D8CEF2'
       return true;
     }
 
-    if (!oauth.isAuthorized(req)) {
+    let authorized;
+    try { authorized = await oauth.isAuthorized(req); }
+    catch {
+      res.writeHead(503, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({ error: 'temporarily_unavailable' }));
+      return true;
+    }
+    if (!authorized) {
       res.writeHead(401, {
         'Content-Type': 'application/json; charset=utf-8',
         'Cache-Control': 'no-store',
@@ -623,3 +630,4 @@ module.exports = {
   loadModules,
   normalizePlayerColor
 };
+

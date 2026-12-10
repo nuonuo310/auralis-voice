@@ -8,6 +8,7 @@ const { createMiniMaxAdapter } = require('./adapters/minimax');
 const { loadCustomAdapter } = require('./adapters/custom-loader');
 const { TtsGateError, createTtsGate } = require('./tts-gate');
 const { createOAuthRuntime } = require('./oauth');
+const { createPostgresOAuthStore } = require('./oauth-store');
 const { createAuralisMcpRuntime } = require('./mcp');
 const { validatePcmWav } = require('./wav');
 
@@ -336,23 +337,21 @@ function createAdapterFromConfig(config, { env = process.env, fetchImpl = global
 function createConfiguredServer({ env = process.env, fetchImpl = globalThis.fetch } = {}) {
   const config = loadConfig(env);
   const adapter = createAdapterFromConfig(config, { env, fetchImpl });
-  return createVoiceServer({
+  const store = config.oauthStore.type === 'postgres'
+    ? createPostgresOAuthStore({ connectionString: config.oauthStore.databaseUrl }) : null;
+  const server = createVoiceServer({
     adapter,
     accessToken: config.accessToken,
-    oauthConfig: config.oauth,
+    oauthConfig: store ? { ...config.oauth, store } : config.oauth,
     playerColor: config.playerColor
   });
+  if (store) server.once('close', () => { void store.close().catch(() => {}); });
+  return server;
 }
 
 function startFromEnv(env = process.env) {
   const config = loadConfig(env);
-  const adapter = createAdapterFromConfig(config, { env });
-  const server = createVoiceServer({
-    adapter,
-    accessToken: config.accessToken,
-    oauthConfig: config.oauth,
-    playerColor: config.playerColor
-  });
+  const server = createConfiguredServer({ env });
   server.listen(config.port, config.host, () => {
     console.log(`Voice service listening on port ${config.port}.`);
   });

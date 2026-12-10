@@ -12,7 +12,7 @@ npm install
 npm test
 ```
 
-发布基线应为 `81/81` 通过、0 失败。
+当前源码 0.2.0 应为 `88/88` 通过、0 失败。
 
 复制 `.env.example` 为 `.env`，填写部署者自己的 MiniMax 配置。本地 loopback
 开发可以暂时留空 `PUBLIC_V1_ACCESS_TOKEN`：
@@ -113,7 +113,7 @@ AURALIS_OAUTH_REDIRECT_URI=
 
 ## 6. 重启与重新连接
 
-V1 的 OAuth 授权码、access token 和 refresh token 都存于服务进程内存。Render
+默认 memory 模式下，OAuth 授权码、access token 和 refresh token 都存于服务进程内存。Render
 重新部署、重启或冷启动替换进程后，旧 ChatGPT 连接可能无法刷新工具。
 
 恢复顺序：
@@ -123,4 +123,10 @@ V1 的 OAuth 授权码、access token 和 refresh token 都存于服务进程内
 3. 完成 OAuth 后点击 `Refresh tools`。
 4. 先确认刷新无错误，再决定是否执行一次真实语音验收。
 
-这是 V1 已知限制。不要通过自动重试 TTS 来判断连接是否恢复。
+这是默认内存模式的限制；可选持久化见下一节。不要通过自动重试 TTS 来判断连接是否恢复。
+
+## 7. 可选的重启后登录保持
+
+0.2.0 提供 PostgreSQL 持久化，必须显式配置；原 memory 默认不变。先阅读 [OAUTH-PERSISTENCE.md](OAUTH-PERSISTENCE.md) 并完成部署者自己的数据库与迁移准备。当前未完成真实托管数据库及 Render 重启验收。
+
+Render Free 会在闲置后休眠，且重启后不保留本机文件。不得把本机 JSON／SQLite 文件或定时付费 TTS 当作这个问题的解决办法。

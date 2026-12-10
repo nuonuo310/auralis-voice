@@ -21,6 +21,8 @@ const OPTIONAL_KEYS = Object.freeze([
   'AURALIS_OAUTH_CLIENT_ID',
   'AURALIS_OAUTH_CLIENT_SECRET',
   'AURALIS_OAUTH_REDIRECT_URI',
+  'AURALIS_OAUTH_STORE',
+  'AURALIS_OAUTH_DATABASE_URL',
   'AURALIS_PLAYER_COLOR',
   'AURALIS_PROVIDER',
   'AURALIS_CUSTOM_ADAPTER_PATH'
@@ -187,6 +189,22 @@ function parseOAuthConfig(env) {
   return Object.freeze({ origin, clientId, clientSecret, redirectUri });
 }
 
+function parseOAuthStoreConfig(env, oauth) {
+  const type = env.AURALIS_OAUTH_STORE?.trim() || 'memory';
+  const databaseUrl = env.AURALIS_OAUTH_DATABASE_URL?.trim() || null;
+  if (!['memory', 'postgres'].includes(type)) throw new ConfigError('AURALIS_OAUTH_STORE must be memory or postgres.');
+  if (type === 'memory') {
+    if (databaseUrl) throw new ConfigError('Set AURALIS_OAUTH_STORE=postgres to use AURALIS_OAUTH_DATABASE_URL.');
+    return Object.freeze({ type, databaseUrl: null });
+  }
+  if (!oauth || !databaseUrl) throw new ConfigError('PostgreSQL OAuth storage requires OAuth configuration and AURALIS_OAUTH_DATABASE_URL.');
+  try {
+    const url = new URL(databaseUrl);
+    if (!['postgres:', 'postgresql:'].includes(url.protocol) || !url.hostname || !url.pathname.slice(1) || url.hash) throw new Error();
+  } catch { throw new ConfigError('AURALIS_OAUTH_DATABASE_URL must be a PostgreSQL connection URL.'); }
+  return Object.freeze({ type, databaseUrl });
+}
+
 function loadConfig(env = process.env) {
   if (!env || typeof env !== 'object') {
     throw new ConfigError('Server configuration is unavailable.');
@@ -224,6 +242,7 @@ function loadConfig(env = process.env) {
   values.playerColor = parsePlayerColor(env.AURALIS_PLAYER_COLOR);
   values.accessToken = parseAccessToken(env.PUBLIC_V1_ACCESS_TOKEN);
   values.oauth = parseOAuthConfig(env);
+  values.oauthStore = parseOAuthStoreConfig(env, values.oauth);
   if (!isLoopbackHost(values.host)
     && (values.accessToken === null || Array.from(values.accessToken).length < MIN_PUBLIC_TOKEN_LENGTH)) {
     throw new ConfigError(
