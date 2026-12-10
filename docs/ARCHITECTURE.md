@@ -109,7 +109,7 @@ stateDiagram-v2
 1. MiniMax 密钥、GroupId、`voice_id`、模型和自定义 provider 配置只存在于服务端环境。
 2. REST Bearer token 不得写进公开前端；由受控宿主在当前会话提供。
 3. MCP OAuth client secret 只存在于服务端和 ChatGPT 私有连接配置。
-4. OAuth 默认使用内存，部署重启后失效。可选 postgres 模式在独立数据库中保存摘要，并以 origin、client、callback 与 secret 的配置摘要分区；刷新轮换使用同一事务。数据库故障返回固定错误，不回退内存。
+4. OAuth 默认使用内存，部署重启后失效。可选 PostgreSQL 或 Cloudflare D1 在独立数据库中保存摘要，按 origin、client、callback 与 secret 的配置摘要分区。刷新轮换使用同一事务。D1 由独立 Worker 提供固定存储操作。数据库故障返回固定 503。
 5. 限流也是单实例内存状态，不适合多实例或面向陌生用户的公共服务。
 
 ## 固定路由

@@ -12,7 +12,7 @@ npm install
 npm test
 ```
 
-当前源码 0.2.0 应为 `88/88` 通过、0 失败。
+当前源码 0.3.0 应为 `88/88` 通过、0 失败。D1 的本地集成验证见 [Cloudflare D1 配置](OAUTH-D1.md)。
 
 复制 `.env.example` 为 `.env`，填写部署者自己的 MiniMax 配置。本地 loopback
 开发可以暂时留空 `PUBLIC_V1_ACCESS_TOKEN`：
@@ -127,6 +127,6 @@ AURALIS_OAUTH_REDIRECT_URI=
 
 ## 7. 可选的重启后登录保持
 
-0.2.0 提供 PostgreSQL 持久化，必须显式配置；原 memory 默认不变。先阅读 [OAUTH-PERSISTENCE.md](OAUTH-PERSISTENCE.md) 并完成部署者自己的数据库与迁移准备。当前未完成真实托管数据库及 Render 重启验收。
+可以显式选择 [PostgreSQL](OAUTH-PERSISTENCE.md) 或 [Cloudflare D1](OAUTH-D1.md) 保留登录。默认仍用内存。各部署者应完成自己的数据库迁移和 Render 上线验收。
 
 Render Free 会在闲置后休眠，且重启后不保留本机文件。不得把本机 JSON／SQLite 文件或定时付费 TTS 当作这个问题的解决办法。

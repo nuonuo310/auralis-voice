@@ -1,3 +1,6 @@
 .env
 node_modules/
 *.log
+/cloudflare/oauth-d1/wrangler.jsonc
+.dev.vars*
+.wrangler/
