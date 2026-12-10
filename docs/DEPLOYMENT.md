@@ -127,6 +127,6 @@ AURALIS_OAUTH_REDIRECT_URI=
 
 ## 7. 可选的重启后登录保持
 
-可以显式选择 [PostgreSQL](OAUTH-PERSISTENCE.md) 或 [Cloudflare D1](OAUTH-D1.md) 保留登录。默认仍用内存。各部署者应完成自己的数据库迁移和 Render 上线验收。
+可以显式选择 [PostgreSQL](OAUTH-PERSISTENCE.md) 或 [Cloudflare D1](OAUTH-D1.md) 保留登录。默认仍用内存。D1 已通过独立 Render Free 服务手动重启验证。各部署者仍应完成自己的数据库迁移和上线验收。
 
 Render Free 会在闲置后休眠，且重启后不保留本机文件。不得把本机 JSON／SQLite 文件或定时付费 TTS 当作这个问题的解决办法。

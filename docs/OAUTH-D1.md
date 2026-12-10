@@ -39,7 +39,7 @@ AURALIS_OAUTH_D1_SECRET=
 - 如需额外验收 Render 免费实例的闲置唤醒，另测一次自然休眠后的恢复。手动重启结果只证明该次重启。
 - 回退时可从 Render 移除两个 D1 环境变量，并把 `AURALIS_OAUTH_STORE` 设回 `memory`，然后重新部署和连接。D1 数据由部署者管理。
 
-本仓库在本机 Cloudflare Workers 运行环境和持久 D1 模拟库上验证。真实托管 D1、Render 重启及同轮 iPhone 听感仍须在部署者自己的服务上验收。提示音使用固定音频，无 MiniMax 调用。Render 免费实例仍会按平台规则休眠。
+已在一套独立的 Render Free 服务和 Cloudflare 托管 D1 上手动重启验收。通过 OAuth 获取的原访问令牌在新实例上仍能调用 MCP 免费提示音，原刷新令牌在两个并发刷新请求中只成功一次。此次使用 MCP 协议客户端；自然休眠和同轮 iPhone 听感各有独立的验收步骤。提示音使用固定音频，无 MiniMax 调用。
 
 ## 存储行为
 
