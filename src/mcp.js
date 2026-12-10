@@ -3,6 +3,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { validatePcmWav } = require('./wav');
+const { makeIosToneResult } = require('./ios-tone');
+
+const IOS_TONE_RESOURCE_URI = 'ui://auralis-voice/ios-tone-check-v1.html';
 
 const MCP_PATH = '/mcp';
 const LEGACY_RESOURCE_URI = 'ui://auralis-voice/cat-ear-player-v5.html';
@@ -455,6 +458,31 @@ function createAuralisMcpRuntime({ adapter, gate, oauth, playerColor = '#D8CEF2'
       LAST_RESOURCE_URI,
       {},
       widgetResource(LAST_RESOURCE_URI)
+    );
+
+    registerAppResource(
+      server,
+      'auralis-ios-tone-check',
+      IOS_TONE_RESOURCE_URI,
+      {},
+      widgetResource(IOS_TONE_RESOURCE_URI)
+    );
+
+    registerAppTool(
+      server,
+      'auralis_ios_tone_check',
+      {
+        title: 'Auralis iOS 免费提示音测试',
+        description: 'Play a fixed 0.8-second synthetic test tone in the existing Auralis player. No speech synthesis, provider requests, or charges. User must press play; this does not prove iOS playback until heard.',
+        inputSchema: {},
+        annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+        securitySchemes: oauthSecurity,
+        _meta: {
+          securitySchemes: oauthSecurity,
+          ui: { resourceUri: IOS_TONE_RESOURCE_URI }
+        }
+      },
+      async () => makeIosToneResult()
     );
 
     registerAppTool(
