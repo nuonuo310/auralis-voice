@@ -61,15 +61,17 @@ function createPostgresOAuthStore({ connectionString, pool: suppliedPool } = {})
   }
   async function transaction(task) {
     let client;
+    let failed = false;
     try {
       client = await pool.connect();
       await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
       const value = await task(client);
       await client.query('COMMIT'); return value;
     } catch {
+      failed = true;
       if (client) { try { await client.query('ROLLBACK'); } catch {} }
       throw new OAuthStorageError();
-    } finally { client?.release(); }
+    } finally { client?.release(failed); }
   }
   return {
     close: () => pool.end(),

@@ -1,12 +1,12 @@
-# OAuth 登录持久化候选
+# OAuth 登录持久化
 
 ## 要解决的问题
 
-通用版支持一条结束后继续生成下一条。在默认内存配置下，应用重启会丢掉 OAuth 授权码、访问令牌和刷新令牌，因而必须重新连接。短时第七次请求被限流、单并发忙碌，以及每句单独合成的听感变化，都是不同的问题，本候选不改变这些规则。
+通用版支持一条结束后继续生成下一条。在默认内存配置下，应用重启会丢掉 OAuth 授权码、访问令牌和刷新令牌，因而必须重新连接。短时第七次请求被限流、单并发忙碌，以及每句单独合成的听感变化，都是不同的问题，本功能不改变这些规则。
 
 Render Free 闲置 15 分钟后会休眠，唤醒约需一分钟；本机文件会随休眠、重启或重部署丢失。改成本机文件存储不能解决这个部署环境的问题。
 
-来源：[Render Free](https://render.com/docs/free)。本候选不尝试阻止休眠、自动唤醒或反复发送收费语音。
+来源：[Render Free](https://render.com/docs/free)。本功能不尝试阻止休眠、自动唤醒或反复发送收费语音。
 
 ## 选择与默认值
 
@@ -26,7 +26,7 @@ AURALIS_OAUTH_STORE=postgres
 AURALIS_OAUTH_DATABASE_URL=
 ```
 
-连接字符串格式为 PostgreSQL URL。不要把真实值放进 Git、前端或聊天。驱动对托管数据库强制 TLS 并验证证书；URL 中的 ssl 参数不能关闭该保护。本候选尚未加入自签名证书配置。
+连接字符串格式为 PostgreSQL URL。不要把真实值放进 Git、前端或聊天。驱动对托管数据库强制 TLS 并验证证书；URL 中的 ssl 参数不能关闭该保护。本功能尚未加入自签名证书配置。
 
 4. 保留既有 origin、client ID、client secret、callback 和 `voice:speak` 范围。它们的任一变化都会形成不同命名空间，旧令牌不会被新配置接纳。
 5. 切换前的内存令牌无法凭空迁移；首次切换需要重新连接一次。完成后再做不计费恢复测试。
@@ -51,12 +51,26 @@ AURALIS_OAUTH_DATABASE_URL=
 
 回退：取消 postgres 选择、恢复 memory 并重启服务；旧数据库数据不会被自动删除。回退后需要重新连接，原数据库令牌不会自动导入内存。
 
-## 已有离线证据
+## 已有验证证据
 
 - 88/88 测试通过，包含 6 项新的 PostgreSQL 持久化用例。
 - PostgreSQL SQL 通过 PGlite 在本机执行，测试不连接外部数据库或语音服务。
 - 覆盖应用实例替换后沿用凭据、一次性授权码、竞争刷新、过期与配置隔离、事务回滚、故障关闭及零误调用 provider。
-- PGlite 的客户端适配在测试中序列化事务；未模拟两个真实 PostgreSQL 网络客户端的全部隔离冲突情况。
-- 未验证真实网络、TLS、托管数据库重启或 Render 真实冷启动；这些是候选转为上线能力前的剩余项。
+- 独立真实 PostgreSQL 18.7 验证通过：TCP/TLS、应用进程退出重建两次、强制两个客户端形成行锁竞争且只提交一份新令牌对。
+- 本机真实验证不等于部署者自己的托管网络或 Render 冷启动验收；这些仍须部署者在自己的资源上完成。
 
 驱动行为参考：[node-postgres SSL](https://node-postgres.com/features/ssl) 与 [事务](https://node-postgres.com/features/transactions)。
+
+## 复跑真实 PostgreSQL 验证
+
+`npm test` 不连接数据库。真实验证另用：
+
+```text
+npm run test:postgres
+```
+
+运行前在执行环境中设置 `AURALIS_TEST_DISPOSABLE_DATABASE=1` 和秘密的 `AURALIS_TEST_DATABASE_URL`。目标数据库名必须以 `auralis_test_` 开头，并且只能用于本次测试；命令会执行迁移并暂时重命名测试表来检查故障路径，不应指向生产库。
+
+驱动始终验证 TLS 证书。本机测试证书仅通过启动该测试 Node 进程时的 `NODE_EXTRA_CA_CERTS` 信任；运行命令本身不修改操作系统或线上服务的信任配置。测试包含实际应用进程退出、重建、刷新竞争、六次固定音频替身合成和第七次限流，不访问真实语音服务。结果输出不含连接字符串、原始令牌或语音正文。
+
+测试用 PostgreSQL 二进制、数据目录、证书和私钥不随仓库交付；部署者可使用自己的隔离测试 PostgreSQL。最新本机结果见 [验证记录](evidence/POSTGRES-0.2.0.md)。

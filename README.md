@@ -18,11 +18,11 @@ Auralis Voice 是一套可自行部署的轻量语音系统。它把 MiniMax 中
 这补充了 iPhone 上固定 WAV 的交付与手动播放证据，不能扩展为所有 iOS 版本、所有客户端或通用版付费人声已逐项验收。手机浏览器尚未单独验收。具体步骤与证据边界见 [iPhone 播放与静音排查](docs/IOS-PLAYBACK.md)。
 
 
-## 可选候选：重启后保留 OAuth 登录
+## 重启后保留 OAuth 登录
 
-本分支为 `0.2.0-rc.1`，基于已合并的 `0.1.2`。新增可选 PostgreSQL OAuth 存储，默认仍使用内存；只有部署者准备独立的持久数据库、执行迁移并显式配置后才启用。它不阻止 Render Free 休眠，也不自动重试语音请求。
+`0.2.0` 提供可选 PostgreSQL OAuth 存储。默认仍为内存；部署者准备独立持久数据库、执行迁移并显式配置后，登录凭据可跨应用进程重启保留。它不阻止 Render Free 休眠，也不自动重试语音请求。
 
-已完成本机 PostgreSQL 引擎与替身 provider 验证，尚未验收真实托管 PostgreSQL/TLS 或 Render 重启恢复，不应作为已上线能力宣传。见 [OAuth 持久化候选](docs/OAUTH-PERSISTENCE.md)。
+已通过 88 项离线测试与真实 PostgreSQL 18.7 的本机 TCP/TLS、多进程重启、并发刷新验证。真实 Render 冷启动及部署者自己的托管数据库仍需按接入说明验收。见 [OAuth 持久化](docs/OAUTH-PERSISTENCE.md)。
 
 ## 特性
 
@@ -34,6 +34,7 @@ Auralis Voice 是一套可自行部署的轻量语音系统。它把 MiniMax 中
 - MCP 气泡只有在 WAV 结构和时长通过校验后才允许播放；失败不会伪装成可播放。
 - 单实例默认限制为 6 次/60 秒、同时最多 1 项真实合成。
 - 默认只监听 `127.0.0.1`；非 loopback 启动时强制要求访问令牌。
+- 可选 PostgreSQL 持久化 OAuth 登录；默认内存模式保持轻量。
 - 提供显式自定义 provider 模块入口；默认真实生成引擎仍是 MiniMax。
 - 猫耳气泡主色可由环境变量配置，并附带不改音频链路的换皮模板。
 
@@ -85,8 +86,8 @@ flowchart LR
 
 ## 当前状态
 
-- 源码版本：`0.1.2`
-- 离线测试：`82/82` 通过
+- 源码版本：`0.2.0`
+- 离线测试：`88/88` 通过
 - JavaScript 语法检查与视觉哈希锁：通过
 - REST、OAuth MCP、MiniMax 中国区真实生成和电脑端 ChatGPT 网页版猫耳气泡播放：已验收
 - iPhone 固定提示音：维护者人工确认，关闭静音后听到；该次未改播放实现
@@ -160,7 +161,7 @@ REST 的请求、错误码和播放器方法见
 | `AURALIS_OAUTH_CLIENT_ID` | 启用 MCP 时必填 | OAuth 客户端标识，8 至 128 个无空白字符 |
 | `AURALIS_OAUTH_CLIENT_SECRET` | 启用 MCP 时必填 | 至少 32 字符的服务端密钥 |
 | `AURALIS_OAUTH_REDIRECT_URI` | 启用 MCP 时建议填写 | ChatGPT 显示的精确 Callback URL |
-| `AURALIS_OAUTH_STORE` | 否 | 默认 `memory`；本分支可选候选为 `postgres` |
+| `AURALIS_OAUTH_STORE` | 否 | 默认 `memory`；可选 `postgres` |
 | `AURALIS_OAUTH_DATABASE_URL` | postgres 模式必填 | 服务端秘密 PostgreSQL URL，启用前须独立迁移与验收 |
 | `AURALIS_PLAYER_COLOR` | 否 | ChatGPT 猫耳气泡主色，默认 `#D8CEF2` |
 | `HOST` | 否 | 默认 `127.0.0.1`；云部署通常设为 `0.0.0.0` |
@@ -215,7 +216,7 @@ ChatGPT MCP 气泡通过 `AURALIS_PLAYER_COLOR` 设置同一主色。若要把�
 - [自定义播放器外观](docs/CUSTOM-PLAYER.md)
 - [接入本地或自定义 TTS](docs/LOCAL-PROVIDER.md)
 - [iPhone 播放与静音排查](docs/IOS-PLAYBACK.md)
-- [OAuth 持久化候选](docs/OAUTH-PERSISTENCE.md)
+- [OAuth 持久化](docs/OAUTH-PERSISTENCE.md)
 - [当前状态](STATUS.md)
 - [版本记录](CHANGELOG.md)
 
