@@ -1,6 +1,6 @@
 {
   "name": "auralis-voice",
-  "version": "0.1.2",
+  "version": "0.2.0-rc.1",
   "private": true,
   "description": "Self-hosted TTS bridge for ChatGPT and local apps with secure provider adapters and an animated player.",
   "type": "commonjs",
@@ -14,6 +14,10 @@
   "dependencies": {
     "@modelcontextprotocol/ext-apps": "^1.0.1",
     "@modelcontextprotocol/sdk": "^1.24.0",
+    "pg": "8.23.1",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3"
   }
 }

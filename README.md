@@ -18,6 +18,12 @@ Auralis Voice 是一套可自行部署的轻量语音系统。它把 MiniMax 中
 这补充了 iPhone 上固定 WAV 的交付与手动播放证据，不能扩展为所有 iOS 版本、所有客户端或通用版付费人声已逐项验收。手机浏览器尚未单独验收。具体步骤与证据边界见 [iPhone 播放与静音排查](docs/IOS-PLAYBACK.md)。
 
 
+## 可选候选：重启后保留 OAuth 登录
+
+本分支为 `0.2.0-rc.1`，基于已合并的 `0.1.2`。新增可选 PostgreSQL OAuth 存储，默认仍使用内存；只有部署者准备独立的持久数据库、执行迁移并显式配置后才启用。它不阻止 Render Free 休眠，也不自动重试语音请求。
+
+已完成本机 PostgreSQL 引擎与替身 provider 验证，尚未验收真实托管 PostgreSQL/TLS 或 Render 重启恢复，不应作为已上线能力宣传。见 [OAuth 持久化候选](docs/OAUTH-PERSISTENCE.md)。
+
 ## 特性
 
 - 默认调用 MiniMax 中国区 `t2a_v2`；所有 provider 输出都严格校验为 16 kHz 单声道 PCM WAV。
@@ -86,7 +92,7 @@ flowchart LR
 - iPhone 固定提示音：维护者人工确认，关闭静音后听到；该次未改播放实现
 - 播放键仅在音频就绪后可用；播放时布局保持稳定
 
-当前限制：OAuth 授权码、访问令牌和刷新令牌只保存在单个服务进程内存中。
+默认配置的限制：OAuth 授权码、访问令牌和刷新令牌只保存在单个服务进程内存中。
 服务重新部署或重启后，ChatGPT 连接需要重新授权。需要多实例或无感重启时，
 应先替换为受保护的持久化令牌存储。
 
@@ -154,6 +160,8 @@ REST 的请求、错误码和播放器方法见
 | `AURALIS_OAUTH_CLIENT_ID` | 启用 MCP 时必填 | OAuth 客户端标识，8 至 128 个无空白字符 |
 | `AURALIS_OAUTH_CLIENT_SECRET` | 启用 MCP 时必填 | 至少 32 字符的服务端密钥 |
 | `AURALIS_OAUTH_REDIRECT_URI` | 启用 MCP 时建议填写 | ChatGPT 显示的精确 Callback URL |
+| `AURALIS_OAUTH_STORE` | 否 | 默认 `memory`；本分支可选候选为 `postgres` |
+| `AURALIS_OAUTH_DATABASE_URL` | postgres 模式必填 | 服务端秘密 PostgreSQL URL，启用前须独立迁移与验收 |
 | `AURALIS_PLAYER_COLOR` | 否 | ChatGPT 猫耳气泡主色，默认 `#D8CEF2` |
 | `HOST` | 否 | 默认 `127.0.0.1`；云部署通常设为 `0.0.0.0` |
 | `PORT` | 否 | 默认 `3000`；云平台使用其注入值 |
@@ -207,6 +215,7 @@ ChatGPT MCP 气泡通过 `AURALIS_PLAYER_COLOR` 设置同一主色。若要把�
 - [自定义播放器外观](docs/CUSTOM-PLAYER.md)
 - [接入本地或自定义 TTS](docs/LOCAL-PROVIDER.md)
 - [iPhone 播放与静音排查](docs/IOS-PLAYBACK.md)
+- [OAuth 持久化候选](docs/OAUTH-PERSISTENCE.md)
 - [当前状态](STATUS.md)
 - [版本记录](CHANGELOG.md)
 

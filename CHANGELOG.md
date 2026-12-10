@@ -4,6 +4,15 @@
 
 ## Unreleased
 
+### 0.2.0-rc.1 — 隔离候选
+
+- 可选 PostgreSQL OAuth 存储；默认 memory 保留，显式配置及迁移后才启用。
+- 令牌只存摘要，按 origin／client／callback／secret 绑定命名空间；刷新一次性消费和新令牌写入处于同一事务。
+- 数据库故障返回固定 503，不回退内存、不放行合成、不自动补发。
+- 新增 6 项 PostgreSQL 引擎离线用例，总计 88/88；真实托管数据库/TLS 与 Render 重启尚待验收。
+- 不改猫耳播放器、静音行为、每分钟六次／单并发门禁或语音会话模型。
+
+
 ### Added — 0.1.2 准备
 
 - OAuth 保护的免费提示音工具 `auralis_ios_tone_check`，返回固定 0.8 秒 PCM WAV；不调用 provider，不收取 TTS 费用。

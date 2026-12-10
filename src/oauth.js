@@ -2,6 +2,7 @@
 
 const { createHash, randomBytes, timingSafeEqual } = require('node:crypto');
 const { getAuthorizationHeaders } = require('./tts-gate');
+const { createMemoryOAuthStore } = require('./oauth-store');
 
 const CALLBACK_URL = 'https://chatgpt.com/connector_platform_oauth_redirect';
 const OAUTH_SCOPE = 'voice:speak';
@@ -108,7 +109,7 @@ function parseBasicAuthorization(req) {
   }
 }
 
-function createOAuthRuntime({ origin, clientId, clientSecret, redirectUri = CALLBACK_URL, now = Date.now } = {}) {
+function createOAuthRuntime({ origin, clientId, clientSecret, redirectUri = CALLBACK_URL, now = Date.now, store = createMemoryOAuthStore() } = {}) {
   const normalizedOrigin = normalizeOrigin(origin);
   const normalizedRedirectUri = normalizeRedirectUri(redirectUri);
   if (!normalizedOrigin) throw new TypeError('A valid HTTPS OAuth origin is required.');
@@ -123,30 +124,21 @@ function createOAuthRuntime({ origin, clientId, clientSecret, redirectUri = CALL
 
   const resource = `${normalizedOrigin}/mcp`;
   const resourceMetadataUrl = `${normalizedOrigin}/.well-known/oauth-protected-resource/mcp`;
-  const codes = new Map();
-  const accessTokens = new Map();
-  const refreshTokens = new Map();
+  const namespace = createHash('sha256').update(JSON.stringify([
+    normalizedOrigin, clientId, normalizedRedirectUri, clientSecret
+  ])).digest('hex');
+  const sessionStore = store.forNamespace(namespace);
+  const digest = (token) => createHash('sha256').update(token).digest('hex');
 
-  function prune(store, currentTime) {
-    for (const [key, value] of store) {
-      if (value.expiresAt <= currentTime) store.delete(key);
-    }
-  }
-
-  function issueTokens() {
+  function newTokenPair() {
     const currentTime = now();
-    prune(accessTokens, currentTime);
-    prune(refreshTokens, currentTime);
     const accessToken = tokenValue(32);
     const refreshToken = tokenValue(48);
-    accessTokens.set(accessToken, { expiresAt: currentTime + ACCESS_TOKEN_TTL_MS });
-    refreshTokens.set(refreshToken, { expiresAt: currentTime + REFRESH_TOKEN_TTL_MS });
     return {
-      access_token: accessToken,
-      token_type: 'Bearer',
-      expires_in: Math.floor(ACCESS_TOKEN_TTL_MS / 1000),
-      refresh_token: refreshToken,
-      scope: OAUTH_SCOPE
+      stored: { accessDigest: digest(accessToken), accessExpires: currentTime + ACCESS_TOKEN_TTL_MS,
+        refreshDigest: digest(refreshToken), refreshExpires: currentTime + REFRESH_TOKEN_TTL_MS },
+      response: { access_token: accessToken, token_type: 'Bearer',
+        expires_in: Math.floor(ACCESS_TOKEN_TTL_MS / 1000), refresh_token: refreshToken, scope: OAUTH_SCOPE }
     };
   }
 
@@ -162,17 +154,12 @@ function createOAuthRuntime({ origin, clientId, clientSecret, redirectUri = CALL
     return `Bearer resource_metadata="${resourceMetadataUrl}", scope="${OAUTH_SCOPE}"`;
   }
 
-  function isAuthorized(req) {
+  async function isAuthorized(req) {
     const headers = getAuthorizationHeaders(req);
     if (headers.length !== 1) return false;
     const match = /^Bearer ([^\s]+)$/i.exec(headers[0]);
-    if (!match) return false;
-    const record = accessTokens.get(match[1]);
-    if (!record || record.expiresAt <= now()) {
-      accessTokens.delete(match[1]);
-      return false;
-    }
-    return true;
+    if (!match || match[1].length > 256) return false;
+    return sessionStore.hasAccess(digest(match[1]), now());
   }
 
   async function handleToken(req, res) {
@@ -202,8 +189,7 @@ function createOAuthRuntime({ origin, clientId, clientSecret, redirectUri = CALL
     const grantType = form.get('grant_type');
     if (grantType === 'authorization_code') {
       const code = form.get('code') || '';
-      const record = codes.get(code);
-      codes.delete(code);
+      const record = await sessionStore.takeCode(digest(code), now());
       if (!record || record.expiresAt <= now()
         || form.get('redirect_uri') !== normalizedRedirectUri
         || suppliedClient.clientId !== clientId) {
@@ -220,26 +206,27 @@ function createOAuthRuntime({ origin, clientId, clientSecret, redirectUri = CALL
         sendJson(res, 400, { error: 'invalid_grant' });
         return;
       }
-      sendJson(res, 200, issueTokens());
+      const pair = newTokenPair();
+      await sessionStore.issuePair(pair.stored, now());
+      sendJson(res, 200, pair.response);
       return;
     }
 
     if (grantType === 'refresh_token') {
       const refreshToken = form.get('refresh_token') || '';
-      const record = refreshTokens.get(refreshToken);
-      refreshTokens.delete(refreshToken);
-      if (!record || record.expiresAt <= now()) {
+      const pair = newTokenPair();
+      if (refreshToken.length > 256 || !await sessionStore.rotateRefresh(digest(refreshToken), pair.stored, now())) {
         sendJson(res, 400, { error: 'invalid_grant' });
         return;
       }
-      sendJson(res, 200, issueTokens());
+      sendJson(res, 200, pair.response);
       return;
     }
 
     sendJson(res, 400, { error: 'unsupported_grant_type' });
   }
 
-  async function handle(req, res, url) {
+  async function handleRequest(req, res, url) {
     if (url.pathname === '/.well-known/oauth-protected-resource/mcp') {
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         sendJson(res, 405, { error: 'method_not_allowed' }, { Allow: 'GET, HEAD' });
@@ -306,13 +293,11 @@ function createOAuthRuntime({ origin, clientId, clientSecret, redirectUri = CALL
         return true;
       }
 
-      prune(codes, now());
-      if (codes.size >= MAX_PENDING_CODES) {
+      const code = tokenValue(32);
+      if (!await sessionStore.putCode(digest(code), challengeValue, now() + AUTHORIZATION_CODE_TTL_MS, now(), MAX_PENDING_CODES)) {
         sendJson(res, 429, { error: 'temporarily_unavailable' });
         return true;
       }
-      const code = tokenValue(32);
-      codes.set(code, { challenge: challengeValue, expiresAt: now() + AUTHORIZATION_CODE_TTL_MS });
       const redirect = new URL(normalizedRedirectUri);
       redirect.searchParams.set('code', code);
       redirect.searchParams.set('state', state);
@@ -332,6 +317,14 @@ function createOAuthRuntime({ origin, clientId, clientSecret, redirectUri = CALL
     }
 
     return false;
+  }
+
+  async function handle(req, res, url) {
+    try { return await handleRequest(req, res, url); }
+    catch (error) {
+      if (error?.code !== 'OAUTH_STORAGE_UNAVAILABLE') throw error;
+      sendJson(res, 503, { error: 'temporarily_unavailable' }); return true;
+    }
   }
 
   return Object.freeze({
