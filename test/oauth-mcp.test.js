@@ -9,10 +9,56 @@ const { CALLBACK_URL, OAUTH_SCOPE } = require('../src/oauth');
 const { createVoiceServer } = require('../src/server');
 const { buildWidgetHtml } = require('../src/mcp');
 const { makePcmWav } = require('../test-support/wav');
+const { validatePcmWav } = require('../src/wav');
 
 const ORIGIN = 'https://auralis.example.com';
 const CLIENT_ID = 'auralis-chatgpt-desktop';
 const CLIENT_SECRET = 's'.repeat(48);
+
+test('free iOS tone uses authenticated private metadata, same player, and zero provider calls', async () => {
+  const { server, baseUrl, calls } = await startServer();
+  try {
+    const tokens = await authorize(baseUrl);
+    const headers = {
+      Authorization: `Bearer ${tokens.access_token}`,
+      Accept: 'application/json, text/event-stream',
+      'Content-Type': 'application/json'
+    };
+    const rpc = async (method, params, authorized = true) => {
+      const response = await fetch(`${baseUrl}/mcp`, {
+        method: 'POST',
+        headers: authorized ? headers : { ...headers, Authorization: '' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
+      });
+      if (!authorized) return response.status;
+      assert.equal(response.status, 200);
+      return (await response.json()).result;
+    };
+    const params = { name: 'auralis_ios_tone_check', arguments: {} };
+    assert.equal(await rpc('tools/call', params, false), 401);
+    const result = await rpc('tools/call', params);
+    assert.equal(result.structuredContent.billable, false);
+    assert.equal(result.structuredContent.diagnostic, 'auralis-ios-tone-v1');
+    const record = result._meta.auralisPrivateAudio.record;
+    assert.equal(record.source, 'fake-tone');
+    assert.equal(record.audioUrl, undefined);
+    assert.equal(record.durationSeconds, 0.8);
+    const wav = Buffer.from(record.audioBase64, 'base64');
+    assert.equal(wav.length, 25644);
+    assert.equal(validatePcmWav(wav).durationSeconds, 0.8);
+    assert.ok(wav.subarray(44).some((byte) => byte !== 0));
+    assert.ok(!JSON.stringify(result.content).includes(record.audioBase64));
+    assert.ok(!JSON.stringify(result.structuredContent).includes(record.audioBase64));
+    const repeat = await rpc('tools/call', params);
+    assert.deepEqual(repeat, result);
+    const toneResource = await rpc('resources/read', { uri: 'ui://auralis-voice/ios-tone-check-v1.html' });
+    const original = await rpc('resources/read', { uri: 'ui://auralis-voice/cat-ear-player-v5-chat-v4.html' });
+    assert.equal(toneResource.contents[0].text, original.contents[0].text);
+    assert.equal(calls.provider, 0);
+  } finally {
+    await stopServer(server);
+  }
+});
 
 function validEnv(extra = {}) {
   return {
@@ -211,7 +257,7 @@ test('authorization code with PKCE issues and rotates bounded bearer tokens', as
   }
 });
 
-test('authorized MCP initializes, lists the single voice tool, and does not synthesize during discovery', async () => {
+test('authorized MCP initializes, lists voice and free tone tools, and does not synthesize during discovery', async () => {
   const { server, baseUrl, calls } = await startServer();
   try {
     const tokens = await authorize(baseUrl);
@@ -246,8 +292,8 @@ test('authorized MCP initializes, lists the single voice tool, and does not synt
     });
     assert.equal(listed.status, 200);
     const listResult = await listed.json();
-    assert.deepEqual(listResult.result.tools.map((tool) => tool.name), ['speak_with_auralis']);
-    assert.equal(listResult.result.tools[0]._meta.ui.resourceUri, 'ui://auralis-voice/cat-ear-player-v5-chat-v4.html');
+    assert.deepEqual(listResult.result.tools.map((tool) => tool.name), ['auralis_ios_tone_check', 'speak_with_auralis']);
+    assert.equal(listResult.result.tools[1]._meta.ui.resourceUri, 'ui://auralis-voice/cat-ear-player-v5-chat-v4.html');
     assert.equal(calls.provider, 0);
   } finally {
     await stopServer(server);

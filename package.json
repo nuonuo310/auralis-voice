@@ -1,6 +1,6 @@
 {
   "name": "auralis-voice",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Self-hosted TTS bridge for ChatGPT and local apps with secure provider adapters and an animated player.",
   "type": "commonjs",
